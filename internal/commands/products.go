@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -62,12 +63,47 @@ func mcqlString(s string) string {
 	return strings.ReplaceAll(s, `'`, `\'`)
 }
 
-func buildSearchQuery(q string, limit int32) string {
+// searchFields are the product_view fields searched. MCQL has no OR, so each
+// field gets its own single-predicate query; results are merged client-side.
+var searchFields = []string{"title", "offer_id", "brand"}
+
+func buildSearchQuery(field, q string, limit int32) string {
 	pat := "%" + mcqlString(q) + "%"
 	return fmt.Sprintf(`SELECT product_view.id, product_view.offer_id, product_view.title, product_view.brand, `+
 		`product_view.aggregated_reporting_context_status FROM product_view `+
-		`WHERE product_view.title LIKE '%s' OR product_view.offer_id LIKE '%s' OR product_view.brand LIKE '%s' LIMIT %d`,
-		pat, pat, pat, limit)
+		`WHERE product_view.%s LIKE '%s' LIMIT %d`,
+		field, pat, limit)
+}
+
+func searchProducts(q, mid string, limit int32) error {
+	svc := newService()
+	seen := map[string]bool{}
+	raws := make([]json.RawMessage, 0)
+	for _, f := range searchFields {
+		rows, err := svc.SearchReport(ctx(), "accounts/"+mid, buildSearchQuery(f, q, limit), int(limit))
+		if err != nil {
+			return WrapAPIError(fmt.Errorf("report search: %w", err))
+		}
+		for _, row := range rows {
+			key := row.GetProductView().GetId()
+			if key == "" {
+				key = row.GetProductView().GetOfferId()
+			}
+			if key != "" && seen[key] {
+				continue
+			}
+			seen[key] = true
+			b, err := output.ProtoToRaw(row)
+			if err != nil {
+				return err
+			}
+			raws = append(raws, b)
+		}
+	}
+	if limit > 0 && len(raws) > int(limit) {
+		raws = raws[:limit]
+	}
+	return output.PrintJSON(map[string]any{"row_count": len(raws), "rows": raws, "query": q})
 }
 
 var productsSearchCmd = &cobra.Command{
@@ -79,7 +115,7 @@ var productsSearchCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return runReportQuery(buildSearchQuery(args[0], productsMaxResults), mid, int(productsMaxResults), map[string]any{"query": args[0]})
+		return searchProducts(args[0], mid, productsMaxResults)
 	},
 }
 
