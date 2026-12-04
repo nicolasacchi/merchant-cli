@@ -9,11 +9,13 @@ import (
 )
 
 var (
-	reportStartDate  string
-	reportEndDate    string
-	reportLimit      int
-	reportCategoryID string
-	reportCountry    string
+	reportStartDate   string
+	reportEndDate     string
+	reportPerfLimit   int
+	reportIssuesLimit int
+	reportCompLimit   int
+	reportCategoryID  string
+	reportCountry     string
 )
 
 var reportCmd = &cobra.Command{
@@ -47,7 +49,7 @@ var reportPerformanceCmd = &cobra.Command{
 			FROM product_performance_view
 			WHERE product_performance_view.date BETWEEN "%s" AND "%s"
 			ORDER BY product_performance_view.clicks DESC
-			LIMIT %d`, reportStartDate, reportEndDate, reportLimit)
+			LIMIT %d`, reportStartDate, reportEndDate, reportPerfLimit)
 		return runReport(query)
 	},
 }
@@ -65,7 +67,7 @@ var reportIssuesCmd = &cobra.Command{
 				product_view.item_issues
 			FROM product_view
 			WHERE product_view.aggregated_reporting_context_status != "ELIGIBLE"
-			LIMIT %d`, reportLimit)
+			LIMIT %d`, reportIssuesLimit)
 		return runReport(query)
 	},
 }
@@ -97,7 +99,7 @@ var reportCompetitiveCmd = &cobra.Command{
 				AND competitive_visibility_competitor_view.report_country_code = "%s"
 				AND competitive_visibility_competitor_view.traffic_source = "ORGANIC"
 			ORDER BY competitive_visibility_competitor_view.relative_visibility DESC
-			LIMIT %d`, reportStartDate, reportEndDate, reportCategoryID, reportCountry, reportLimit)
+			LIMIT %d`, reportStartDate, reportEndDate, reportCategoryID, reportCountry, reportCompLimit)
 		return runReport(query)
 	},
 }
@@ -134,13 +136,13 @@ func runReportQuery(query, mid string, limit int, extra map[string]any) error {
 func init() {
 	reportPerformanceCmd.Flags().StringVar(&reportStartDate, "start-date", "", "Start date (YYYY-MM-DD)")
 	reportPerformanceCmd.Flags().StringVar(&reportEndDate, "end-date", "", "End date (YYYY-MM-DD)")
-	reportPerformanceCmd.Flags().IntVar(&reportLimit, "limit", 50, "Max rows")
-	reportIssuesCmd.Flags().IntVar(&reportLimit, "limit", 100, "Max rows")
+	reportPerformanceCmd.Flags().IntVar(&reportPerfLimit, "limit", 50, "Max rows")
+	reportIssuesCmd.Flags().IntVar(&reportIssuesLimit, "limit", 100, "Max rows")
 	reportCompetitiveCmd.Flags().StringVar(&reportStartDate, "start-date", "", "Start date (YYYY-MM-DD)")
 	reportCompetitiveCmd.Flags().StringVar(&reportEndDate, "end-date", "", "End date (YYYY-MM-DD)")
 	reportCompetitiveCmd.Flags().StringVar(&reportCategoryID, "category-id", "", "Google product category ID (required)")
 	reportCompetitiveCmd.Flags().StringVar(&reportCountry, "country", "IT", "Country code (default: IT)")
-	reportCompetitiveCmd.Flags().IntVar(&reportLimit, "limit", 50, "Max rows")
+	reportCompetitiveCmd.Flags().IntVar(&reportCompLimit, "limit", 50, "Max rows")
 
 	reportCmd.AddCommand(reportRunCmd)
 	reportCmd.AddCommand(reportPerformanceCmd)

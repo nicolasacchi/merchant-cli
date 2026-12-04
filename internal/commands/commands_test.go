@@ -11,6 +11,7 @@ import (
 	"cloud.google.com/go/shopping/merchant/accounts/apiv1/accountspb"
 	"cloud.google.com/go/shopping/merchant/products/apiv1/productspb"
 	"cloud.google.com/go/shopping/merchant/reports/apiv1/reportspb"
+	"github.com/spf13/cobra"
 )
 
 type fakeService struct {
@@ -18,6 +19,8 @@ type fakeService struct {
 	gotParent  string
 	gotName    string
 	gotQuery   string
+	queries    []string
+	rows       []*reportspb.ReportRow
 	gotLimit   int
 	gotAccount string
 	gotEmail   string
@@ -45,6 +48,10 @@ func (f *fakeService) GetProduct(_ context.Context, n string) (*productspb.Produ
 }
 func (f *fakeService) SearchReport(_ context.Context, p, q string, l int) ([]*reportspb.ReportRow, error) {
 	f.gotParent, f.gotQuery, f.gotLimit = p, q, l
+	f.queries = append(f.queries, q)
+	if f.rows != nil {
+		return f.rows, f.err
+	}
 	return []*reportspb.ReportRow{{}}, f.err
 }
 func (f *fakeService) RegisterGcp(_ context.Context, a, e string) (*accountspb.DeveloperRegistration, error) {
@@ -134,8 +141,48 @@ func TestProductsSearchUsesMCQLAndEscapes(t *testing.T) {
 	if _, err := capture(t, func() error { return productsSearchCmd.RunE(productsSearchCmd, []string{`o'brien`}) }); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(f.gotQuery, "FROM product_view") || !strings.Contains(f.gotQuery, `%o\'brien%`) || f.gotLimit != 7 || f.gotParent != "accounts/196138351" {
-		t.Fatalf("query=%q limit=%d parent=%q", f.gotQuery, f.gotLimit, f.gotParent)
+	if len(f.queries) != len(searchFields) || f.gotLimit != 7 || f.gotParent != "accounts/196138351" {
+		t.Fatalf("queries=%q limit=%d parent=%q", f.queries, f.gotLimit, f.gotParent)
+	}
+	for i, q := range f.queries {
+		if !strings.Contains(q, "FROM product_view") || !strings.Contains(q, `%o\'brien%`) ||
+			!strings.Contains(q, "product_view."+searchFields[i]+" LIKE") {
+			t.Errorf("bad query: %q", q)
+		}
+		if strings.Contains(q, " OR ") || strings.Contains(q, "COUNT(") {
+			t.Errorf("MCQL has no OR/COUNT: %q", q)
+		}
+	}
+}
+
+func TestProductsSearchDedupesAndLimits(t *testing.T) {
+	f := setup(t)
+	f.rows = []*reportspb.ReportRow{
+		{ProductView: &reportspb.ProductView{Id: ptr("a")}},
+		{ProductView: &reportspb.ProductView{Id: ptr("b")}},
+	}
+	productsMaxResults = 2
+	out, err := capture(t, func() error { return productsSearchCmd.RunE(productsSearchCmd, []string{"x"}) })
+	if err != nil || !strings.Contains(out, `"row_count": 2`) {
+		t.Fatalf("err=%v out=%s", err, out)
+	}
+	productsMaxResults = 50
+	out, _ = capture(t, func() error { return productsSearchCmd.RunE(productsSearchCmd, []string{"x"}) })
+	if !strings.Contains(out, `"row_count": 2`) {
+		t.Fatalf("not deduplicated across queries: %s", out)
+	}
+}
+
+func TestReportLimitFlagsIndependent(t *testing.T) {
+	for cmd, want := range map[*cobra.Command]string{reportPerformanceCmd: "50", reportIssuesCmd: "100", reportCompetitiveCmd: "50"} {
+		if got := cmd.Flags().Lookup("limit").DefValue; got != want {
+			t.Errorf("%s default %s want %s", cmd.Name(), got, want)
+		}
+	}
+	f := setup(t)
+	reportIssuesLimit = 100
+	if _, err := capture(t, func() error { return reportIssuesCmd.RunE(reportIssuesCmd, nil) }); err != nil || !strings.Contains(f.gotQuery, "LIMIT 100") {
+		t.Fatalf("err=%v q=%s", err, f.gotQuery)
 	}
 }
 
@@ -192,3 +239,4 @@ func TestRegisterGcpPermissionHint(t *testing.T) {
 		t.Fatalf("hint must mention --client-id-file, got %v", err)
 	}
 }
+func ptr(s string) *string { return &s }

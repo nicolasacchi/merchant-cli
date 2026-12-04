@@ -2,14 +2,14 @@
 
 Go CLI for Google Merchant Center. Single binary, JSON output, service account auth.
 
-**APIs**: Content API v2.1 (accounts, products) + Merchant Reports API v1beta (MCQL queries).
+**APIs**: Merchant API v1 throughout (accounts, products, reports/MCQL). The Content API v2.1 is sunset and not used.
 
 ## Authentication
 
 1. `GOOGLE_APPLICATION_CREDENTIALS` env var — path to service account JSON key file
 2. Falls back to Application Default Credentials (`gcloud auth application-default login`)
 
-Service account needs Content API scope access on the Merchant Center account.
+The GCP project must be registered with the Merchant account (`merchant-cli setup register-gcp`), and the service account must be a user of the Merchant account.
 
 ## Merchant ID
 
@@ -30,8 +30,8 @@ merchant-cli accounts status --id 196138351   # Account status (issues, warnings
 ```bash
 merchant-cli products list --max-results 10                          # List products (paginated)
 merchant-cli products list --max-results 50 --page-token TOKEN       # Next page
-merchant-cli products get "online:it:IT:12345"                       # Get specific product
-merchant-cli products search "aspirina" --max-results 20             # Search by title/description/brand/offer ID
+merchant-cli products get "it~IT~12345"                       # Get specific product
+merchant-cli products search "aspirina" --max-results 20             # Search by title/brand/offer ID
 merchant-cli products status --max-results 50                        # Product approval statuses
 ```
 
@@ -40,7 +40,7 @@ merchant-cli products status --max-results 50                        # Product a
 | `--max-results` | 50 | Max results per page |
 | `--page-token` | — | Pagination token |
 
-Note: `products search` is client-side filtering (case-insensitive substring match on title, description, offer ID, brand). Limited to first 250 products.
+Note: `products search` runs one MCQL `product_view` query per field (title, offer ID, brand; `LIKE %term%`) because MCQL has no `OR`, then merges and de-duplicates client-side, capped at `--max-results`.
 
 ### report
 
@@ -62,7 +62,7 @@ merchant-cli report competitive --start-date 2026-02-16 --end-date 2026-02-22 --
 |------|---------|----------|-------------|
 | `--start-date` | — | performance, competitive | YYYY-MM-DD (required) |
 | `--end-date` | — | performance, competitive | YYYY-MM-DD (required) |
-| `--limit` | 50/100 | performance (50), issues (100), competitive (50) | Max rows |
+| `--limit` | 50/100 | performance (50), issues (100), competitive (50); each has its own default | Max rows |
 | `--category-id` | — | competitive | Google product category ID (required) |
 | `--country` | IT | competitive | Country code |
 
