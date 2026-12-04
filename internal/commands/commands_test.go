@@ -173,6 +173,16 @@ func TestProductsSearchDedupesAndLimits(t *testing.T) {
 	}
 }
 
+func TestProductsSearchNoMatchPrintsEmptyArray(t *testing.T) {
+	f := setup(t)
+	f.rows = []*reportspb.ReportRow{}
+	productsMaxResults = 3
+	out, err := capture(t, func() error { return productsSearchCmd.RunE(productsSearchCmd, []string{"zzz"}) })
+	if err != nil || !strings.Contains(out, `"rows": []`) || !strings.Contains(out, `"row_count": 0`) {
+		t.Fatalf("err=%v out=%s", err, out)
+	}
+}
+
 func TestReportLimitFlagsIndependent(t *testing.T) {
 	for cmd, want := range map[*cobra.Command]string{reportPerformanceCmd: "50", reportIssuesCmd: "100", reportCompetitiveCmd: "50"} {
 		if got := cmd.Flags().Lookup("limit").DefValue; got != want {

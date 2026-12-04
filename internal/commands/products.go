@@ -78,7 +78,7 @@ func buildSearchQuery(field, q string, limit int32) string {
 func searchProducts(q, mid string, limit int32) error {
 	svc := newService()
 	seen := map[string]bool{}
-	var raws []json.RawMessage
+	raws := make([]json.RawMessage, 0)
 	for _, f := range searchFields {
 		rows, err := svc.SearchReport(ctx(), "accounts/"+mid, buildSearchQuery(f, q, limit), int(limit))
 		if err != nil {
