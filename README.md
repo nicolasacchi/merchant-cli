@@ -14,10 +14,10 @@ go install github.com/nicolasacchi/merchant-cli/cmd/merchant-cli@latest
 
 ### From release
 
-Download the binary for your platform from [Releases](https://github.com/nicolasacchi/merchant-cli/releases).
+Download the archive for your platform from [Releases](https://github.com/nicolasacchi/merchant-cli/releases). Archive names include the version (`merchant-cli_<version>_<os>_<arch>.tar.gz`), so pick the asset on that page, then:
 
 ```bash
-curl -L https://github.com/nicolasacchi/merchant-cli/releases/latest/download/merchant-cli_Linux_x86_64.tar.gz | tar xz
+tar xzf merchant-cli_<version>_<os>_<arch>.tar.gz
 mv merchant-cli ~/.local/bin/
 ```
 
