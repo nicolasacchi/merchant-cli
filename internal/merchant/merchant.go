@@ -68,7 +68,7 @@ func (c *Client) ListAccounts(ctx context.Context, pageSize int32, pageToken str
 	if err != nil {
 		return nil, "", err
 	}
-	defer cl.Close()
+	defer func() { _ = cl.Close() }()
 	it := cl.ListAccounts(ctx, &accountspb.ListAccountsRequest{PageSize: pageSize, PageToken: pageToken})
 	return drain(it, int(pageSize))
 }
@@ -78,7 +78,7 @@ func (c *Client) GetAccount(ctx context.Context, name string) (*accountspb.Accou
 	if err != nil {
 		return nil, err
 	}
-	defer cl.Close()
+	defer func() { _ = cl.Close() }()
 	return cl.GetAccount(ctx, &accountspb.GetAccountRequest{Name: name})
 }
 
@@ -87,7 +87,7 @@ func (c *Client) ListAccountIssues(ctx context.Context, parent string, pageSize 
 	if err != nil {
 		return nil, "", err
 	}
-	defer cl.Close()
+	defer func() { _ = cl.Close() }()
 	it := cl.ListAccountIssues(ctx, &accountspb.ListAccountIssuesRequest{Parent: parent, PageSize: pageSize, PageToken: pageToken})
 	return drain(it, int(pageSize))
 }
@@ -97,7 +97,7 @@ func (c *Client) ListProducts(ctx context.Context, parent string, pageSize int32
 	if err != nil {
 		return nil, "", err
 	}
-	defer cl.Close()
+	defer func() { _ = cl.Close() }()
 	it := cl.ListProducts(ctx, &productspb.ListProductsRequest{Parent: parent, PageSize: pageSize, PageToken: pageToken})
 	return drain(it, int(pageSize))
 }
@@ -107,7 +107,7 @@ func (c *Client) GetProduct(ctx context.Context, name string) (*productspb.Produ
 	if err != nil {
 		return nil, err
 	}
-	defer cl.Close()
+	defer func() { _ = cl.Close() }()
 	return cl.GetProduct(ctx, &productspb.GetProductRequest{Name: name})
 }
 
@@ -116,7 +116,7 @@ func (c *Client) SearchReport(ctx context.Context, parent, query string, limit i
 	if err != nil {
 		return nil, err
 	}
-	defer cl.Close()
+	defer func() { _ = cl.Close() }()
 	it := cl.Search(ctx, &reportspb.SearchRequest{Parent: parent, Query: query})
 	var rows []*reportspb.ReportRow
 	for {
@@ -140,7 +140,7 @@ func (c *Client) RegisterGcp(ctx context.Context, account, developerEmail string
 	if err != nil {
 		return nil, err
 	}
-	defer cl.Close()
+	defer func() { _ = cl.Close() }()
 	return cl.RegisterGcp(ctx, &accountspb.RegisterGcpRequest{
 		Name:           fmt.Sprintf("accounts/%s/developerRegistration", account),
 		DeveloperEmail: developerEmail,
@@ -152,7 +152,7 @@ func (c *Client) GetDeveloperRegistration(ctx context.Context, account string) (
 	if err != nil {
 		return nil, err
 	}
-	defer cl.Close()
+	defer func() { _ = cl.Close() }()
 	return cl.GetDeveloperRegistration(ctx, &accountspb.GetDeveloperRegistrationRequest{
 		Name: fmt.Sprintf("accounts/%s/developerRegistration", account),
 	})

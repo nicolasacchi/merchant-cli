@@ -34,7 +34,7 @@ func main() {
 }
 
 // exitCode maps a Google API error to the fleet-canonical exit-code table
-// (auth=2, validation=3, not_found=4, rate_limited=5, else 1) so $? is portable
+// (auth=2, validation=3 (400, 409, 422), not_found=4, rate_limited=5, else 1) so $? is portable
 // across the CLI fleet. Non-Google errors exit 1.
 func exitCode(err error) int {
 	var gerr *googleapi.Error
