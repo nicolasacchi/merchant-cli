@@ -8,7 +8,7 @@ import (
 )
 
 func TestExitCode(t *testing.T) {
-	cases := map[int]int{401: 2, 403: 2, 400: 3, 404: 4, 429: 5, 500: 1, 200: 1}
+	cases := map[int]int{401: 2, 403: 2, 400: 3, 409: 3, 422: 3, 404: 4, 429: 5, 500: 1, 200: 1}
 	for code, want := range cases {
 		if got := exitCode(&googleapi.Error{Code: code}); got != want {
 			t.Errorf("exitCode(googleapi %d) = %d, want %d", code, got, want)

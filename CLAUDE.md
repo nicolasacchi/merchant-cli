@@ -95,7 +95,7 @@ LIMIT 20
 
 ## Output
 
-All commands output indented JSON to stdout. Errors go to stderr with exit code 1.
+All commands output indented JSON to stdout. Errors go to stderr. Exit codes: 2 auth (401/403), 3 validation (400/409/422), 4 not found, 5 rate limited, 1 anything else.
 
 ## Build
 
