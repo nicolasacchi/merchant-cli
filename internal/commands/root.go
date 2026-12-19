@@ -14,7 +14,6 @@ import (
 const projectID = "flawless-mason-482810-p4"
 
 var (
-	version         = "dev"
 	merchantID      string
 	credentialsFile string
 	quotaProject    string
@@ -36,7 +35,6 @@ var rootCmd = &cobra.Command{
 }
 
 func SetVersion(v string) {
-	version = v
 	rootCmd.Version = v
 }
 
@@ -70,12 +68,13 @@ func WrapAPIError(err error) error {
 		return nil
 	}
 	if strings.Contains(err.Error(), "GCP_NOT_REGISTERED") {
-		return fmt.Errorf("%w\n\nThe GCP project used by these credentials is not registered with Merchant account %s.\n"+
+		hint := fmt.Sprintf("\n\nThe GCP project used by these credentials is not registered with Merchant account %s.\n"+
 			"Register it once with credentials that have ADMIN access on the account:\n"+
 			"  merchant-cli setup register-gcp --id %s --yes   (the service account, if it is a Merchant Center admin)\n"+
 			"or with an admin's own credentials (--credentials <authorized_user.json>; gcloud's default OAuth client is blocked for this scope, use --client-id-file):\n"+
 			"  merchant-cli setup register-gcp --id %s --developer-email <admin@example.com> --quota-project %s --yes\n"+
-			"See 'merchant-cli setup register-gcp --help'.", err, orUnknown(getMerchantID()), orUnknown(getMerchantID()), orUnknown(getMerchantID()), projectID)
+			"See 'merchant-cli setup register-gcp --help'.", orUnknown(getMerchantID()), orUnknown(getMerchantID()), orUnknown(getMerchantID()), projectID)
+		return fmt.Errorf("%w%s", err, hint)
 	}
 	return err
 }
