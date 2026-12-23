@@ -7,7 +7,7 @@ retract [v0.1.0, v0.2.2]
 
 require (
 	cloud.google.com/go/shopping v1.20.0
-	github.com/nicolasacchi/clicore v0.1.7
+	github.com/nicolasacchi/clicore v0.1.11
 	github.com/spf13/cobra v1.10.2
 	google.golang.org/api v0.319.0
 	google.golang.org/protobuf v1.36.12
