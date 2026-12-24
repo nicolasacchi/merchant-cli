@@ -47,7 +47,7 @@ Note: `products search` runs one MCQL `product_view` query per field (title, off
 
 ```bash
 # Raw MCQL query
-merchant-cli report run "SELECT product_view.id, product_view.title FROM ProductView LIMIT 5"
+merchant-cli report run "SELECT product_view.id, product_view.title FROM product_view LIMIT 5"
 
 # Performance report (clicks, impressions, CTR)
 merchant-cli report performance --start-date 2026-02-16 --end-date 2026-02-22 --limit 20

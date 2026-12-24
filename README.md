@@ -110,8 +110,8 @@ merchant-cli report performance --start-date 2026-02-16 --end-date 2026-02-22 --
 # Product issues (disapproved products)
 merchant-cli report issues --limit 50
 
-# Competitive visibility
-merchant-cli report competitive --start-date 2026-02-16 --end-date 2026-02-22 --limit 20
+# Competitive visibility (--category-id, a Google product category ID, is required)
+merchant-cli report competitive --start-date 2026-02-16 --end-date 2026-02-22 --category-id 491 --country IT --limit 20
 ```
 
 ## Output
