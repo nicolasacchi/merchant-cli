@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -25,6 +27,22 @@ type fakeService struct {
 	gotAccount string
 	gotEmail   string
 	registered int
+	stored     int // rows in the simulated report table
+	products   []*productspb.Product
+}
+
+// reportRows answers like the reports API: the LIMIT of the query decides.
+func (f *fakeService) reportRows(q string) []*reportspb.ReportRow {
+	n := f.stored
+	if m := regexp.MustCompile(`LIMIT (\d+)`).FindStringSubmatch(q); m != nil {
+		limit, _ := strconv.Atoi(m[1])
+		n = min(n, limit)
+	}
+	rows := []*reportspb.ReportRow{}
+	for i := range n {
+		rows = append(rows, &reportspb.ReportRow{ProductView: &reportspb.ProductView{Id: ptr(strconv.Itoa(i))}})
+	}
+	return rows
 }
 
 func (f *fakeService) ListAccounts(context.Context, int32, string) ([]*accountspb.Account, string, error) {
@@ -40,6 +58,9 @@ func (f *fakeService) ListAccountIssues(_ context.Context, p string, _ int32, _ 
 }
 func (f *fakeService) ListProducts(_ context.Context, p string, _ int32, _ string) ([]*productspb.Product, string, error) {
 	f.gotParent = p
+	if f.products != nil {
+		return f.products, "tok", f.err
+	}
 	return []*productspb.Product{{Name: p + "/products/it~IT~1", OfferId: "1"}}, "", f.err
 }
 func (f *fakeService) GetProduct(_ context.Context, n string) (*productspb.Product, error) {
@@ -49,6 +70,9 @@ func (f *fakeService) GetProduct(_ context.Context, n string) (*productspb.Produ
 func (f *fakeService) SearchReport(_ context.Context, p, q string, l int) ([]*reportspb.ReportRow, error) {
 	f.gotParent, f.gotQuery, f.gotLimit = p, q, l
 	f.queries = append(f.queries, q)
+	if f.stored > 0 {
+		return f.reportRows(q), f.err
+	}
 	if f.rows != nil {
 		return f.rows, f.err
 	}
@@ -141,7 +165,7 @@ func TestProductsSearchUsesMCQLAndEscapes(t *testing.T) {
 	if _, err := capture(t, func() error { return productsSearchCmd.RunE(productsSearchCmd, []string{`o'brien`}) }); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.queries) != len(searchFields) || f.gotLimit != 7 || f.gotParent != "accounts/123456789" {
+	if len(f.queries) != len(searchFields) || f.gotLimit != 8 || f.gotParent != "accounts/123456789" {
 		t.Fatalf("queries=%q limit=%d parent=%q", f.queries, f.gotLimit, f.gotParent)
 	}
 	for i, q := range f.queries {
@@ -191,7 +215,7 @@ func TestReportLimitFlagsIndependent(t *testing.T) {
 	}
 	f := setup(t)
 	reportIssuesLimit = 100
-	if _, err := capture(t, func() error { return reportIssuesCmd.RunE(reportIssuesCmd, nil) }); err != nil || !strings.Contains(f.gotQuery, "LIMIT 100") {
+	if _, err := capture(t, func() error { return reportIssuesCmd.RunE(reportIssuesCmd, nil) }); err != nil || !strings.Contains(f.gotQuery, "LIMIT 101") {
 		t.Fatalf("err=%v q=%s", err, f.gotQuery)
 	}
 }
@@ -249,4 +273,5 @@ func TestRegisterGcpPermissionHint(t *testing.T) {
 		t.Fatalf("hint must mention --client-id-file, got %v", err)
 	}
 }
+
 func ptr(s string) *string { return &s }

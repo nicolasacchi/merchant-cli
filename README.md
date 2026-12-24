@@ -85,7 +85,8 @@ merchant-cli accounts status --id 123456789
 
 ```bash
 # List products
-merchant-cli products list --max-results 10
+merchant-cli products list --max-results 10          # short rows: name, offerId, title, brand, availability, prices
+merchant-cli products list --max-results 10 --full   # every field of the API
 
 # Get a specific product
 merchant-cli products get "it~IT~12345"   # contentLanguage~feedLabel~offerId
@@ -115,7 +116,13 @@ merchant-cli report competitive --start-date 2026-02-16 --end-date 2026-02-22 --
 
 ## Output
 
-All commands output JSON to stdout. Example:
+All commands output JSON to stdout.
+
+- `products list` and `products status` print short rows and say on stderr what they leave out (`status` lists each issue once, with all its `reportingContexts`); `--full` prints everything.
+- `count` is the number of items printed. When `nextPageToken` is not empty, more exist: pass it to `--page-token`.
+- Reports and `products search` stop at `--limit` / `--max-results`. When more rows exist the output has `"truncated": true` and a note goes to stderr. `0` reads all rows.
+
+Example:
 
 ```json
 {

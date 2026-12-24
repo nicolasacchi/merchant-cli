@@ -163,9 +163,14 @@ type pageIterator[T any] interface {
 	PageInfo() *iterator.PageInfo
 }
 
-// drain reads at most one page (up to limit items) and returns the next page token.
+// drain reads up to limit items (0: all) and returns the token of the next page.
+// The API may return fewer items than asked and lowers large page sizes, so one
+// call can take several API pages. The token belongs to a page boundary: it is
+// returned only when the current page is used up, and each further page is asked
+// at the size still missing, so no item is lost between two calls.
 func drain[T any](it pageIterator[T], limit int) ([]T, string, error) {
 	var out []T
+	info := it.PageInfo()
 	for {
 		v, err := it.Next()
 		if errors.Is(err, iterator.Done) {
@@ -175,8 +180,11 @@ func drain[T any](it pageIterator[T], limit int) ([]T, string, error) {
 			return nil, "", err
 		}
 		out = append(out, v)
-		if limit > 0 && len(out) >= limit {
-			return out, it.PageInfo().Token, nil
+		if limit > 0 && info.Remaining() == 0 {
+			if len(out) >= limit {
+				return out, info.Token, nil
+			}
+			info.MaxSize = limit - len(out)
 		}
 	}
 }

@@ -17,6 +17,9 @@ var accountsListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List accessible Merchant Center accounts",
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if err := checkLimit("max-results", int(accountsPageSize)); err != nil {
+			return err
+		}
 		items, next, err := newService().ListAccounts(ctx(), accountsPageSize, accountsPageToken)
 		if err != nil {
 			return WrapAPIError(err)
@@ -49,6 +52,9 @@ var accountsStatusCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		if err := checkLimit("max-results", int(accountsPageSize)); err != nil {
+			return err
+		}
 		items, next, err := newService().ListAccountIssues(ctx(), "accounts/"+mid, accountsPageSize, accountsPageToken)
 		if err != nil {
 			return WrapAPIError(err)
@@ -59,7 +65,7 @@ var accountsStatusCmd = &cobra.Command{
 
 func init() {
 	for _, c := range []*cobra.Command{accountsListCmd, accountsStatusCmd} {
-		c.Flags().Int32Var(&accountsPageSize, "max-results", 50, "Maximum results to return")
+		c.Flags().Int32Var(&accountsPageSize, "max-results", 50, "Maximum results to return (0: all)")
 		c.Flags().StringVar(&accountsPageToken, "page-token", "", "Pagination token")
 	}
 	accountsCmd.AddCommand(accountsListCmd, accountsGetCmd, accountsStatusCmd)
