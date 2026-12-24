@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/nicolasacchi/clicore/cierrors"
 	"google.golang.org/api/googleapi"
 )
 
@@ -13,6 +14,9 @@ func TestExitCode(t *testing.T) {
 		if got := exitCode(&googleapi.Error{Code: code}); got != want {
 			t.Errorf("exitCode(googleapi %d) = %d, want %d", code, got, want)
 		}
+	}
+	if got := exitCode(&cierrors.APIError{Kind: "validation"}); got != 3 {
+		t.Errorf("a refused flag value should exit 3, got %d", got)
 	}
 	if got := exitCode(errors.New("plain")); got != 1 {
 		t.Errorf("non-googleapi error should exit 1, got %d", got)

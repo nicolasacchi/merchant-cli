@@ -3,7 +3,9 @@ package commands
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 
+	"github.com/nicolasacchi/clicore/cierrors"
 	"github.com/nicolasacchi/merchant-cli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -49,8 +51,8 @@ var reportPerformanceCmd = &cobra.Command{
 			FROM product_performance_view
 			WHERE product_performance_view.date BETWEEN "%s" AND "%s"
 			ORDER BY product_performance_view.clicks DESC
-			LIMIT %d`, reportStartDate, reportEndDate, reportPerfLimit)
-		return runReport(query)
+			%s`, reportStartDate, reportEndDate, limitClause(reportPerfLimit))
+		return runLimitedReport(query, reportPerfLimit)
 	},
 }
 
@@ -67,8 +69,8 @@ var reportIssuesCmd = &cobra.Command{
 				product_view.item_issues
 			FROM product_view
 			WHERE product_view.aggregated_reporting_context_status != "ELIGIBLE"
-			LIMIT %d`, reportIssuesLimit)
-		return runReport(query)
+			%s`, limitClause(reportIssuesLimit))
+		return runLimitedReport(query, reportIssuesLimit)
 	},
 }
 
@@ -99,8 +101,8 @@ var reportCompetitiveCmd = &cobra.Command{
 				AND competitive_visibility_competitor_view.report_country_code = "%s"
 				AND competitive_visibility_competitor_view.traffic_source = "ORGANIC"
 			ORDER BY competitive_visibility_competitor_view.relative_visibility DESC
-			LIMIT %d`, reportStartDate, reportEndDate, reportCategoryID, reportCountry, reportCompLimit)
-		return runReport(query)
+			%s`, reportStartDate, reportEndDate, reportCategoryID, reportCountry, limitClause(reportCompLimit))
+		return runLimitedReport(query, reportCompLimit)
 	},
 }
 
@@ -109,14 +111,61 @@ func runReport(query string) error {
 	if err != nil {
 		return err
 	}
-	return runReportQuery(query, mid, 0, nil)
+	return runReportQuery(query, mid, 0)
 }
 
-// runReportQuery executes an MCQL query; limit 0 means unlimited.
-func runReportQuery(query, mid string, limit int, extra map[string]any) error {
-	rows, err := newService().SearchReport(ctx(), "accounts/"+mid, query, limit)
+// runLimitedReport runs a query built with limitClause(limit).
+func runLimitedReport(query string, limit int) error {
+	if err := checkLimit("limit", limit); err != nil {
+		return err
+	}
+	mid, err := requireMerchantID()
+	if err != nil {
+		return err
+	}
+	return runReportQuery(query, mid, limit)
+}
+
+// limitClause returns the MCQL LIMIT for limit rows plus one, which tells
+// whether more rows exist. Zero means all rows: no clause.
+func limitClause(limit int) string {
+	if limit == 0 {
+		return ""
+	}
+	return fmt.Sprintf("LIMIT %d", limit+1)
+}
+
+// probeRows is the number of rows to read for limit: one more, or 0 for all.
+func probeRows(limit int) int {
+	if limit == 0 {
+		return 0
+	}
+	return limit + 1
+}
+
+// checkLimit refuses a negative value; zero means all rows.
+func checkLimit(flag string, n int) error {
+	if n < 0 {
+		return &cierrors.APIError{Kind: "validation", Detail: fmt.Sprintf("--%s must be 0 (all rows) or more, got %d", flag, n)}
+	}
+	return nil
+}
+
+// markTruncated records in the output and on stderr that rows were cut.
+func markTruncated(out map[string]any, flag string, limit int) {
+	out["truncated"] = true
+	fmt.Fprintf(os.Stderr, "note: only the first %d rows are shown and more exist; raise --%s, or use --%s 0 for all\n", limit, flag, flag)
+}
+
+// runReportQuery executes an MCQL query and prints at most limit rows (0: all).
+func runReportQuery(query, mid string, limit int) error {
+	rows, err := newService().SearchReport(ctx(), "accounts/"+mid, query, probeRows(limit))
 	if err != nil {
 		return WrapAPIError(fmt.Errorf("report search: %w", err))
+	}
+	more := limit > 0 && len(rows) > limit
+	if more {
+		rows = rows[:limit]
 	}
 	raws := make([]json.RawMessage, 0, len(rows))
 	for _, row := range rows {
@@ -127,8 +176,8 @@ func runReportQuery(query, mid string, limit int, extra map[string]any) error {
 		raws = append(raws, b)
 	}
 	out := map[string]any{"row_count": len(raws), "rows": raws}
-	for k, v := range extra {
-		out[k] = v
+	if more {
+		markTruncated(out, "limit", limit)
 	}
 	return output.PrintJSON(out)
 }
@@ -136,13 +185,13 @@ func runReportQuery(query, mid string, limit int, extra map[string]any) error {
 func init() {
 	reportPerformanceCmd.Flags().StringVar(&reportStartDate, "start-date", "", "Start date (YYYY-MM-DD)")
 	reportPerformanceCmd.Flags().StringVar(&reportEndDate, "end-date", "", "End date (YYYY-MM-DD)")
-	reportPerformanceCmd.Flags().IntVar(&reportPerfLimit, "limit", 50, "Max rows")
-	reportIssuesCmd.Flags().IntVar(&reportIssuesLimit, "limit", 100, "Max rows")
+	reportPerformanceCmd.Flags().IntVar(&reportPerfLimit, "limit", 50, "Max rows (0: all)")
+	reportIssuesCmd.Flags().IntVar(&reportIssuesLimit, "limit", 100, "Max rows (0: all)")
 	reportCompetitiveCmd.Flags().StringVar(&reportStartDate, "start-date", "", "Start date (YYYY-MM-DD)")
 	reportCompetitiveCmd.Flags().StringVar(&reportEndDate, "end-date", "", "End date (YYYY-MM-DD)")
 	reportCompetitiveCmd.Flags().StringVar(&reportCategoryID, "category-id", "", "Google product category ID (required)")
 	reportCompetitiveCmd.Flags().StringVar(&reportCountry, "country", "IT", "Country code (default: IT)")
-	reportCompetitiveCmd.Flags().IntVar(&reportCompLimit, "limit", 50, "Max rows")
+	reportCompetitiveCmd.Flags().IntVar(&reportCompLimit, "limit", 50, "Max rows (0: all)")
 
 	reportCmd.AddCommand(reportRunCmd)
 	reportCmd.AddCommand(reportPerformanceCmd)

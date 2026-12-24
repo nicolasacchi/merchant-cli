@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/nicolasacchi/clicore/cobrahelp"
 	"github.com/nicolasacchi/merchant-cli/internal/merchant"
 	"github.com/spf13/cobra"
 )
@@ -37,7 +38,7 @@ func SetVersion(v string) {
 }
 
 func Execute() error {
-	return rootCmd.Execute()
+	return cobrahelp.Execute(rootCmd)
 }
 
 func getMerchantID() string {

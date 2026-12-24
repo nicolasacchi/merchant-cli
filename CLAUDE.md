@@ -37,8 +37,9 @@ merchant-cli products status --max-results 50                        # Product a
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--max-results` | 50 | Max results per page |
-| `--page-token` | — | Pagination token |
+| `--max-results` | 50 | Max results per call; 0 = all. Larger than an API page is fine: several pages are read |
+| `--page-token` | — | Pagination token (`nextPageToken` of the previous call; list and status) |
+| `--full` | off | list and status: every API field instead of short rows |
 
 Note: `products search` runs one MCQL `product_view` query per field (title, offer ID, brand; `LIKE %term%`) because MCQL has no `OR`, then merges and de-duplicates client-side, capped at `--max-results`.
 
@@ -62,7 +63,7 @@ merchant-cli report competitive --start-date 2026-02-16 --end-date 2026-02-22 --
 |------|---------|----------|-------------|
 | `--start-date` | — | performance, competitive | YYYY-MM-DD (required) |
 | `--end-date` | — | performance, competitive | YYYY-MM-DD (required) |
-| `--limit` | 50/100 | performance (50), issues (100), competitive (50); each has its own default | Max rows |
+| `--limit` | 50/100 | performance (50), issues (100), competitive (50); each has its own default | Max rows; 0 = all rows |
 | `--category-id` | — | competitive | Google product category ID (required) |
 | `--country` | IT | competitive | Country code |
 
@@ -95,7 +96,7 @@ LIMIT 20
 
 ## Output
 
-All commands output indented JSON to stdout. Errors go to stderr. Exit codes: 2 auth (401/403), 3 validation (400/409/422), 4 not found, 5 rate limited, 1 anything else.
+All commands output indented JSON to stdout. `count` is the number of items printed, not the total. Reports and `products search` ask for one row more than the limit, so a cut answer carries `"truncated": true` plus a stderr note. Errors go to stderr. Exit codes: 2 auth (401/403), 3 validation (400/409/422), 4 not found, 5 rate limited, 1 anything else.
 
 ## Build
 

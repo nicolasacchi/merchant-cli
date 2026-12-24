@@ -36,7 +36,8 @@ func PrintProto(m proto.Message) error {
 	return PrintJSON(raw)
 }
 
-// PrintProtos prints {key: [...], count, nextPageToken}.
+// PrintProtos prints {key: [...], count, nextPageToken}; count is the number of
+// items printed, not the number that exists.
 func PrintProtos[T proto.Message](key string, items []T, next string) error {
 	raws := make([]json.RawMessage, 0, len(items))
 	for _, it := range items {
@@ -46,5 +47,5 @@ func PrintProtos[T proto.Message](key string, items []T, next string) error {
 		}
 		raws = append(raws, raw)
 	}
-	return PrintJSON(map[string]any{key: raws, "totalResults": len(raws), "nextPageToken": next})
+	return PrintJSON(map[string]any{key: raws, "count": len(raws), "nextPageToken": next})
 }
