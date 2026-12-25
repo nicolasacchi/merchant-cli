@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"cloud.google.com/go/shopping/merchant/products/apiv1/productspb"
+	"github.com/nicolasacchi/clicore/cierrors"
 	"github.com/nicolasacchi/merchant-cli/internal/output"
 	"github.com/spf13/cobra"
 )
@@ -141,11 +142,19 @@ var productsGetCmd = &cobra.Command{
 	Long:  "Get a processed product. <product-id> is the Merchant API product id (contentLanguage~feedLabel~offerId, e.g. it~IT~12345) or a full name accounts/<id>/products/<id>.",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		// Without an id the API lists the products, and the answer reads as {}.
+		name := strings.TrimSpace(args[0])
+		id := name
+		if strings.HasPrefix(name, "accounts/") {
+			_, id, _ = strings.Cut(name, "/products/")
+		}
+		if id == "" {
+			return &cierrors.APIError{Kind: "validation", Detail: "product id is empty; expected contentLanguage~feedLabel~offerId"}
+		}
 		mid, err := requireMerchantID()
 		if err != nil {
 			return err
 		}
-		name := args[0]
 		if !strings.HasPrefix(name, "accounts/") {
 			name = fmt.Sprintf("accounts/%s/products/%s", mid, name)
 		}

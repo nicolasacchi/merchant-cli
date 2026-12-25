@@ -13,6 +13,7 @@ import (
 	"cloud.google.com/go/shopping/merchant/accounts/apiv1/accountspb"
 	"cloud.google.com/go/shopping/merchant/products/apiv1/productspb"
 	"cloud.google.com/go/shopping/merchant/reports/apiv1/reportspb"
+	"github.com/nicolasacchi/clicore/cierrors"
 	"github.com/spf13/cobra"
 )
 
@@ -148,6 +149,20 @@ func TestProductsGetBuildsName(t *testing.T) {
 	}
 	if _, err := capture(t, func() error { return productsGetCmd.RunE(productsGetCmd, []string{"accounts/9/products/x"}) }); err != nil || f.gotName != "accounts/9/products/x" {
 		t.Fatalf("full name passthrough failed: %q %v", f.gotName, err)
+	}
+}
+
+func TestProductsGetRefusesAnEmptyID(t *testing.T) {
+	for _, id := range []string{"", "  ", "accounts/9/products/", "accounts/9/products", "accounts/9"} {
+		f := setup(t)
+		out, err := capture(t, func() error { return productsGetCmd.RunE(productsGetCmd, []string{id}) })
+		var aerr *cierrors.APIError
+		if !errors.As(err, &aerr) || aerr.Kind != "validation" {
+			t.Errorf("%q: err = %v, want a validation error", id, err)
+		}
+		if f.gotName != "" || out != "" {
+			t.Errorf("%q: asked for %q, printed %q", id, f.gotName, out)
+		}
 	}
 }
 
